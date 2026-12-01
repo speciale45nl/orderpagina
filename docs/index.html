@@ -310,7 +310,7 @@
 <script>
 (function(){
   'use strict';
-  const BUILD='2026-12-01T12:28:42';
+  const BUILD='2026-12-01T12:32:16';
   let laatsteCheck=0;
   async function checkVersie(){ // als app op het beginscherm blijft de oude pagina anders hangen
     const nu=Date.now(); if(nu-laatsteCheck<90000) return; laatsteCheck=nu;
@@ -479,6 +479,7 @@
       if(o.prio&&!o.pauze) pills.push('<span class="pill cur">⬆ Voorrang</span>');
       if(o.pauze) pills.push('<span class="pill">⏸ Geparkeerd</span>');
       if(o.tussendoor&&!o.pauze) pills.push('<span class="pill cur">🔧 Tussendoor afronden</span>');
+      if(!isInt()&&!(p.cur<0||x.afgeleverd)){ if(o.afleverWijze==='bezorgen') pills.push(`<span class="pill cur">🚚 Bezorgen${o.afleverAdres?' · '+esc(String(o.afleverAdres).split(',').pop().replace(/\d{4}\s?[A-Z]{2}/,'').trim()):''}</span>`); else if(o.afleverWijze==='ophalen') pills.push('<span class="pill todo">🏠 Wordt opgehaald</span>'); }
       if(x.open) pills.push(`<span class="pill bad">⚠ ${x.open} probleem${x.open>1?'en':''}</span>`);
       if(isS45()&&x.ongezien.length) pills.push(`<span class="pill bad">✎ wijziging niet gezien: ${esc(x.ongezien.join(', '))}</span>`);
       if(!isS45()&&wijzVoorMij(o).some(w=>!wijzGezien(o._checks||{},w,S.role))) pills.push('<span class="pill bad">✎ gewijzigd, bekijk</span>');
@@ -798,6 +799,7 @@
       h+=`<section class="card step ${done?'done':(cur?'cur':'')} ${open?'':'dicht'}" id="stap-${esc(st.id)}"><div class="hd" data-toggle="${esc(st.id)}"><span class="title"><span class="num">${done?'✓':i+1}</span>${esc(st.titel)}</span>
         <span>${isS45()?`<span class="pill wie">${esc(st.wie)}</span>`:''}${!done&&nDone?`<span class="teller">${nDone}/${items.length}</span>`:''}<span class="pill ${done?'ok':(cur?'cur':'todo')}">${done?'Klaar':(cur?'Nu':(locked?'Wacht':'Later'))}</span><span class="chev">${open?'▲':'▼'}</span></span></div><div class="stepbody" ${open?'':'hidden'}>
         ${fotoLock?`<div class="bd hint" style="padding-bottom:0">Eerst foto's toevoegen bij ${esc((st.vereistFotoVan||[]).map(id=>stapNaam(o,id)).join(' en '))}.</div>`:''}
+        ${(st.id==='afleveren'||st.id==='ophalen')&&(o.afleverWijze||o.afleverAdres)?`<div class="bd" style="padding-bottom:0"><span class="req">${o.afleverWijze==='ophalen'?'🏠 Klant haalt de auto op bij 1stop':'🚚 1stop bezorgt de auto bij de klant'}${o.afleverAdres?' — '+esc(o.afleverAdres):''}${o.afleverNotitie?' · '+esc(o.afleverNotitie):''}</span></div>`:''}
         ${!stapLock&&!done&&zachtOpen(o,st,S.checks).length?`<div class="bd" style="padding-bottom:0"><span class="req">⚠ Spéciale45 heeft deze auto nog niet vrijgegeven (${esc(zachtOpen(o,st,S.checks).map(id=>stapNaam(o,id)).join(', '))}). Alleen afleveren als dat met Spéciale45 is afgestemd — vink daarna gewoon af.</span></div>`:''}
         ${stapLock?`<div class="bd hint" style="padding-bottom:0">Wacht op ${esc((st.vereistStappen||[]).filter(id=>{ const x=(o.stappen||[]).find(y=>y.id===id); return !(x&&stepDone(x,S.checks)); }).map(id=>stapWie(o,id)+': '+stapNaam(o,id)).join(' en '))}.</div>`:''}
         <ul class="items">${items.map(it=>{ const c=S.checks[it.id], d=!!(c&&c.done), ok=canTick&&(!locked||d);
