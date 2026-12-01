@@ -310,7 +310,7 @@
 <script>
 (function(){
   'use strict';
-  const BUILD='2026-12-01T12:44:15';
+  const BUILD='2026-12-01T13:00:42';
   let laatsteCheck=0;
   async function checkVersie(){ // als app op het beginscherm blijft de oude pagina anders hangen
     const nu=Date.now(); if(nu-laatsteCheck<90000) return; laatsteCheck=nu;
@@ -606,7 +606,7 @@
     const nr=volgendKlusNummer();
     const kt=String(fd.get('kenteken')||'').trim().toUpperCase(); const isMc=/^\d{4}$/.test(kt); const kenteken=isMc?'':kt.replace(/\s+/g,'-'); const meldcode=isMc?kt:'';
     const o={nummer:nr,type:'los',los:'1stop',aangemaakt:new Date().toISOString().slice(0,10),klant:voor,kenteken,meldcode,model:'Losse klus',basis:'',deadline,opdracht:{spuitwerk:regels,montage:[],interieur:[]},referentie:'',letop,letopInterieur:'',
-      stappen:[{id:'klus',titel:'Klus',wie:'1stop',foto:true,fotoLabel:'Foto van het resultaat',items:regels.map((t,i)=>({id:'c-'+(i+1),tekst:t}))},{id:'klaar',titel:'Eindcontrole en klaar',wie:'1stop',foto:false,vereistFotoVan:['klus'],items:[{id:'k-lak',tekst:'Gecontroleerd op plekjes, stofjes en oneffenheden — ook randen en naden'},{id:'k-klaar',tekst:'Alles gefotografeerd, klus is klaar'}]},{id:'aflevering-regelen',titel:'Afhandelen',wie:'Spéciale45',foto:false,vereistStappen:['klaar'],items:[{id:'r-fotos',tekst:"Foto's van 1stop gecontroleerd (akkoord)"},{id:'r-factuur',tekst:'Gefactureerd'},{id:'r-datum',tekst:'Opgehaald of geleverd aan '+voor}]}]};
+      stappen:[{id:'klus',titel:'Klus',wie:'1stop',foto:true,fotoLabel:'Foto van het resultaat',items:regels.map((t,i)=>({id:'c-'+(i+1),tekst:t}))},{id:'klaar',titel:'Eindcontrole en klaar',wie:'1stop',foto:false,vereistFotoVan:['klus'],items:[{id:'k-lak',tekst:'Gecontroleerd op plekjes, stofjes en oneffenheden — ook randen en naden'},{id:'k-klaar',tekst:'Alles gefotografeerd, klus is klaar voor aflevering'}]},{id:'aflevering-regelen',titel:'Afhandelen',wie:'Spéciale45',foto:false,vereistStappen:['klaar'],items:[{id:'r-fotos',tekst:"Foto's van 1stop gecontroleerd (akkoord)"},{id:'r-factuur',tekst:'Gefactureerd'},{id:'r-datum',tekst:'Opgehaald of geleverd aan '+voor}]}]};
     try{ await S.db.doc('orders/'+nr).set(o); S.nieuwKlus=false; toast('Losse klus '+nr+' aangemaakt'); location.hash='#'+nr; }catch(err){ fail(err); }
   }
   function volgendLosNummer(){ let m=80000; S.orders.forEach(o=>{ const n=parseInt(o.nummer,10); if(n>=80000&&n<89999&&n>m) m=n; }); return String(m+1); }
@@ -818,15 +818,15 @@
         ${isS45()&&canTick&&done&&st.wie!=='Spéciale45'?`<div class="terug"><details><summary>Niet compleet? Terugsturen naar ${esc(st.wie)}</summary><div class="terugvorm"><input type="text" data-terugtekst="${esc(st.id)}" placeholder="Wat mist er of moet over? bv. 2 trektouwen ontbreken" maxlength="200"><button type="button" class="btn danger" data-terug="${esc(st.id)}">Terugsturen</button><span class="hint">Komt als open punt op de lijst van ${esc(st.wie)} te staan, met een melding.</span></div></details></div>`:''}
       </div></section>`;
     });
-    h+=`<section class="card log"><div class="hd"><h2>Opmerkingen en problemen</h2><span class="hint">Alles wat afwijkt, staat hier</span></div>
-      ${canTick?`<div class="logform"><textarea id="logText" placeholder="Typ hier wat je wilt doorgeven…"></textarea><div class="logbtns"><button type="button" class="btn" data-log="opmerking">Opmerking sturen</button><button type="button" class="btn danger" data-log="probleem">⚠ Probleem melden</button></div></div>`:''}
+    if(S.role!=='1stop'||log.length) h+=`<section class="card log"><div class="hd"><h2>Opmerkingen en problemen</h2><span class="hint">Alles wat afwijkt, staat hier</span></div>
+      ${canTick&&S.role!=='1stop'?`<div class="logform"><textarea id="logText" placeholder="Typ hier wat je wilt doorgeven…"></textarea><div class="logbtns"><button type="button" class="btn" data-log="opmerking">Opmerking sturen</button><button type="button" class="btn danger" data-log="probleem">⚠ Probleem melden</button></div></div>`:''}
       <ul class="entries">${log.length?log.map(e=>`<li class="${e.probleem?'probleem':''} ${e.opgelost?'opgelost':''}"><div class="meta">${e.probleem?'⚠ PROBLEEM · ':''}${esc(e.by||'')} · ${esc(fmt(e.at))}${e.opgelost?' · opgelost door '+esc(e.opgelostDoor||'')+' '+esc(fmt(e.opgelostAt)):''}</div>${esc(e.tekst)}${e.probleem&&!e.opgelost&&isS45()&&canTick?`<div class="acties"><button type="button" class="btn" data-opgelost="${esc(e.id)}">Opgelost</button></div>`:''}</li>`).join(''):'<li class="hint">Nog niets genoteerd.</li>'}</ul></section>`;
     main.innerHTML=h;
     if(S.qrOpen) drawQR();
   }
 
   function rolVan(e){ if(e.rol) return e.rol; const m=/^(1stop|Interieurspecialist|Spéciale45|Spuiter|Interieurman)/.exec(e.by||''); return m?({Spuiter:'1stop',Interieurman:'Interieurspecialist'}[m[1]]||m[1]):''; }
-  function zichtbaarLog(){ return isS45()?S.log:S.log.filter(e=>{ const r=rolVan(e); return !r||r===S.role||r==='Spéciale45'; }); }
+  function zichtbaarLog(){ const l=S.log.filter(e=>!e.verborgen); return isS45()?l:l.filter(e=>{ const r=rolVan(e); return !r||r===S.role||r==='Spéciale45'; }); }
 
   function drawQR(){
     const box=$('qrBox'); if(!box) return; box.innerHTML='';
