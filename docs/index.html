@@ -310,7 +310,7 @@
 <script>
 (function(){
   'use strict';
-  const BUILD='2026-12-01T12:37:08';
+  const BUILD='2026-12-01T12:38:33';
   let laatsteCheck=0;
   async function checkVersie(){ // als app op het beginscherm blijft de oude pagina anders hangen
     const nu=Date.now(); if(nu-laatsteCheck<90000) return; laatsteCheck=nu;
@@ -507,7 +507,7 @@
     const aanZet=o=>isS45()&&!o.pauze&&((o._st.bezig||[]).some(b=>b.wie==='Spéciale45'&&!b.locked)||zonderVrijgave(o));
     const jij=actief.filter(aanZet); const actief2=actief.filter(o=>!aanZet(o));
     if(jij.length) h+=`<div style="margin-top:4px"><div style="font-weight:700;padding:8px 0">👉 Jij bent aan zet (${jij.length})</div><div class="hint" style="margin-bottom:6px">Hier wacht de werkplaats op jou: vrijgeven, voorkap versturen, pinstripe of akkoord. Zolang dit open staat kan 1stop de volgende stap niet afvinken.</div><ul class="orders">${jij.map(li).join('')}</ul></div>`;
-    if(!isS45()&&actief.length){ const vandaag=new Date().toISOString().slice(0,10); let teLaat=0,foto=0,wacht=0,lever=0; actief.forEach(o=>{ const dl=mijnDeadline(o); if(dl&&dl<vandaag) teLaat++; const m=curVoor(o,o._checks||{},o._photos||[],S.role); if(m&&m.locked){ const stp=(o.stappen||[]).find(y=>y.id===m.id); if(!fotosOk(o,stp,o._photos||[])) foto++; else wacht++; } if(m&&(m.id==='afleveren'||m.id==='ophalen')&&!m.locked) lever++; });
+    if(S.role==='1stop'&&actief.length){ const vandaag=new Date().toISOString().slice(0,10); let teLaat=0,foto=0,wacht=0,lever=0; actief.forEach(o=>{ const dl=mijnDeadline(o); if(dl&&dl<vandaag) teLaat++; const m=curVoor(o,o._checks||{},o._photos||[],S.role); if(m&&m.locked){ const stp=(o.stappen||[]).find(y=>y.id===m.id); if(!fotosOk(o,stp,o._photos||[])) foto++; else wacht++; } if(m&&(m.id==='afleveren'||m.id==='ophalen')&&!m.locked) lever++; });
       const delen=[]; if(teLaat) delen.push(`<b style="color:var(--bad)">${teLaat} te laat</b>`); if(foto) delen.push(`<b style="color:var(--bad)">${foto} wacht op jouw foto's</b>`); if(lever) delen.push(`<b>${lever} klaar om af te leveren</b>`); if(wacht) delen.push(`${wacht} wacht op een ander`);
       h+=`<div class="banner" style="margin:10px 0 4px"><b>${actief.length} ${isInt()?'bestelling':'auto'}${actief.length>1?(isInt()?'en':"'s"):''} open</b>${delen.length?' · '+delen.join(' · '):''}</div>`; }
     const tussen=actief2.filter(o=>o.tussendoor), rest=actief2.filter(o=>!o.tussendoor);
@@ -781,7 +781,7 @@
       ${(()=>{ const refs=S.photos.filter(f=>f.stap==='ref'&&(isS45()||!f.voor||f.voor==='alle'||f.voor===S.role)); if(!refs.length&&!isS45()) return '';
         return `<div class="refs"><b>Referentiefoto's${isS45()?' <span class="hint">(kleur, voorbeeld, detail)</span>':''}</b>${refs.length?`<div class="grid">${refs.map(f=>{ const mag=canTick&&(isS45()||f.uid===S.uid); const vraag=S.fotoWeg===f.id; return `<div class="ph ${vraag?'vraag':''}"><img src="${esc(f.data||f.url||'')}" alt="Referentiefoto" loading="lazy" data-groot="${esc(f.id)}"><span>${esc(f.omschrijving||(f.voor&&f.voor!=='alle'?'voor '+f.voor:'voor iedereen'))}</span>${mag&&!vraag?`<button type="button" class="weg" data-fotoweg="${esc(f.id)}" aria-label="Verwijderen">×</button>`:''}${vraag?`<div class="bevestig"><button type="button" class="ja" data-fotoja="${esc(f.id)}">Weg</button><button type="button" class="nee" data-fotonee="1">Nee</button></div>`:''}</div>`; }).join('')}</div><div class="hint">Tik op een foto om hem groot te zien.</div>`:'<div class="hint">Nog geen referentiefoto\'s.</div>'}
         ${isS45()&&canPhoto?`<div class="refknoppen"><label class="btn photo" for="ref-1stop">📷 Voor 1stop<input type="file" id="ref-1stop" data-ref="1stop" accept="image/*" hidden></label><label class="btn photo" for="ref-int">📷 Voor de interieurspecialist<input type="file" id="ref-int" data-ref="Interieurspecialist" accept="image/*" hidden></label></div>`:''}</div>`; })()}
-      ${!isS45()?(()=>{ const keys=isInt()?['interieur']:['spuitwerk','montage']; const rows=keys.filter(k=>spec[k]&&spec[k].length); return rows.length?`<ul class="lines">${rows.map(k=>`<li><b>${({spuitwerk:'Spuitwerk',montage:'Montage',interieur:'Interieur'})[k]}</b>${spec[k].map(esc).join('<br>')}</li>`).join('')}</ul>`:''; })():''}
+      ${S.role==='1stop'?(()=>{ const keys=['spuitwerk','montage']; const rows=keys.filter(k=>spec[k]&&spec[k].length); return rows.length?`<ul class="lines">${rows.map(k=>`<li><b>${({spuitwerk:'Spuitwerk',montage:'Montage',interieur:'Interieur'})[k]}</b>${spec[k].map(esc).join('<br>')}</li>`).join('')}</ul>`:''; })():''}
       ${!isS45()&&o.referentie&&specKeys.includes('spuitwerk')&&!isInt()?`<div class="ref">${esc(o.referentie)}</div>`:''}
       ${o.letop&&!isInt()?`<span class="req">${esc(o.letop)}</span>`:''}${o.letopInterieur&&(isInt()||isS45())?`<span class="req">${esc(o.letopInterieur)}</span>`:''}
       ${!isInt()&&heeft1stop(o)&&!(o.type==='los'&&o.los!=='1stop')?(afleverHtml(o)||(S.role==='1stop'?'<div class="aflever"><b>Aflevering</b><div class="hint">Adres volgt via Spéciale45.</div></div>':'')):''}
