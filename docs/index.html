@@ -148,15 +148,15 @@
   .vz .knop{background:none;border:0;padding:4px 0;font:inherit;font-size:13.5px;color:var(--accent);text-decoration:underline;cursor:pointer}
   .vz .details{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13.5px;display:grid;gap:3px}
   .vz .details>div{display:grid;grid-template-columns:88px 1fr;gap:8px} .vz .details .k{color:var(--muted)}
-  .vz form.bewerk label:focus-within{outline:none}
+  form.bewerk label:focus-within{outline:none}
   .vz .opm{white-space:pre-wrap;font-size:13.5px;margin-top:4px}
-  .vz form.bewerk{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:8px}
-  .vz form.bewerk.nieuw{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;box-shadow:var(--shadow)}
-  .vz form.bewerk label{display:grid;gap:3px;font-size:12.5px;color:var(--muted);font-weight:600}
-  .vz form.bewerk input,.vz form.bewerk select,.vz form.bewerk textarea{width:100%;min-height:40px;border:1px solid var(--line-strong);border-radius:9px;padding:7px 10px;font:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
-  .vz form.bewerk textarea{resize:vertical}
-  .vz form.bewerk .rij3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .vz form.bewerk .vink{display:flex;gap:16px;flex-wrap:wrap} .vz form.bewerk .vink label{display:inline-flex;align-items:center;gap:8px;font-size:14.5px;color:var(--ink);font-weight:500} .vz form.bewerk .vink input{width:22px;height:22px;min-height:0;accent-color:var(--ok)}
+  form.bewerk{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:8px}
+  form.bewerk.nieuw{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;box-shadow:var(--shadow)}
+  form.bewerk label{display:grid;gap:3px;font-size:12.5px;color:var(--muted);font-weight:600}
+  form.bewerk input,form.bewerk select,form.bewerk textarea{width:100%;min-height:40px;border:1px solid var(--line-strong);border-radius:9px;padding:7px 10px;font:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
+  form.bewerk textarea{resize:vertical}
+  form.bewerk .rij3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  form.bewerk .vink{display:flex;gap:16px;flex-wrap:wrap} form.bewerk .vink label{display:inline-flex;align-items:center;gap:8px;font-size:14.5px;color:var(--ink);font-weight:500} form.bewerk .vink input{width:22px;height:22px;min-height:0;accent-color:var(--ok)}
   .vz .todolijst{display:flex;gap:6px;flex-wrap:wrap} .vz .todoitem{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-size:13px} .vz .todoitem button{border:0;background:none;font-size:16px;color:var(--bad);cursor:pointer;padding:0 2px}
   .vz .logbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
   .vz select[data-koppelsel]{flex:1;min-width:160px;min-height:40px;border:1px solid var(--line-strong);border-radius:9px;padding:6px 10px;font:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
@@ -165,7 +165,7 @@
   .vz .auto.let{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad-bg),var(--shadow)}
   .vz form.losregel{display:flex;gap:8px;margin-top:8px} .vz form.losregel input{flex:1;min-width:0;min-height:38px;border:1px solid var(--line-strong);border-radius:9px;padding:6px 10px;font:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
   @media (max-width:420px){ .vz .tiles.vier{grid-template-columns:repeat(2,1fr)} }
-  @media (max-width:420px){ .vz form.bewerk .rij3{grid-template-columns:1fr 1fr} .vz .tile .l{font-size:11px} }
+  @media (max-width:420px){ form.bewerk .rij3{grid-template-columns:1fr 1fr} .vz .tile .l{font-size:11px} }
   .vz .auto{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;margin-top:8px}
   .vz .auto .r1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .vz .auto .kent{font-family:"SF Mono",Menlo,Consolas,monospace;font-weight:700;font-size:16px;letter-spacing:.03em}
@@ -310,7 +310,7 @@
 <script>
 (function(){
   'use strict';
-  const BUILD='2026-12-01T12:21:50';
+  const BUILD='2026-12-01T12:27:11';
   let laatsteCheck=0;
   async function checkVersie(){ // als app op het beginscherm blijft de oude pagina anders hangen
     const nu=Date.now(); if(nu-laatsteCheck<90000) return; laatsteCheck=nu;
@@ -465,11 +465,12 @@
     list.sort((a,b)=>((b.prio?1:0)-(a.prio?1:0))||((b.tussendoor?1:0)-(a.tussendoor?1:0))||(b._st.open-a._st.open)||((b._st.controle?1:0)-(a._st.controle?1:0))||((daysUntil(a.deadline)??9999)-(daysUntil(b.deadline)??9999)));
     let h = isS45()?tabsHtml():'';
     if(isS45()){ h+=`<div class="zoekrij" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn" id="nieuwKlusBtn">+ Losse klus voor 1stop</button></div>`;
-      if(S.nieuwKlus) h+=`<form class="bewerk nieuw vz" id="nieuwKlusForm" style="margin-top:8px"><b>Losse klus voor 1stop</b>
-        <label>Voor wie <input name="voor" placeholder="bv. JVK"></label>
-        <label>Wat moet er gebeuren, één regel per onderdeel <textarea name="items" rows="3" placeholder="4× Fiat wieldop: witte rand spuiten in Sera blue"></textarea></label>
-        <div class="rij3"><label>Klaar vóór <input type="date" name="deadline"></label></div>
-        <label>Let op (optioneel) <input name="letop" placeholder="bv. kleur volgens referentiefoto"></label>
+      if(S.nieuwKlus) h+=`<form class="bewerk nieuw" id="nieuwKlusForm" style="margin-top:8px"><b>Losse klus voor 1stop</b><div class="hint" style="margin-top:-4px">Voor een klus zonder complete order: schadeherstel, wieldoppen, dak, een los onderdeel. Een nieuwe auto plan je via Claude in (factuur insturen).</div>
+        <label>Voor wie (klant of JVK) <input name="voor" placeholder="bv. JVK of Madelief" required></label>
+        <label>Kenteken of meldcode (optioneel) <input name="kenteken" placeholder="bv. FXT-15-V of 4427" autocapitalize="characters"></label>
+        <label>Wat moet er gebeuren — één regel per onderdeel <textarea name="items" rows="4" placeholder="Dak glans zwart spuiten&#10;4× wieldop: witte rand in Sera blue" required></textarea></label>
+        <label>Klaar vóór <input type="date" name="deadline" required></label>
+        <label>Let op voor 1stop (optioneel) <input name="letop" placeholder="bv. kleur volgens referentiefoto, auto komt 11 jan binnen"></label>
         <div class="logbtns"><button type="submit" class="btn primary">Klus aanmaken</button><button type="button" class="btn" id="nieuwKlusWeg">Annuleren</button></div><div class="hint">Referentiefoto's voeg je daarna toe op de klus zelf.</div></form>`; }
     h += meldBanner();
     h += isInt()?'':`<form class="snel" id="snelForm"><label for="snelTag">Meldcode van de auto <span class="hint" style="font-weight:500">(4 cijfers, sticker in de deurstijl)</span></label><input id="snelTag" inputmode="numeric" placeholder="0240" aria-label="Meldcode, kenteken of stickernummer"><button type="submit" class="btn primary">Open</button></form>`;
@@ -597,8 +598,9 @@
     const fd=new FormData(form); const voor=String(fd.get('voor')||'').trim()||'Losse klus'; const regels=String(fd.get('items')||'').split('\n').map(x=>x.trim()).filter(Boolean); const letop=String(fd.get('letop')||'').trim(); const deadline=String(fd.get('deadline')||'');
     if(!regels.length){ toast('Typ minstens één regel.'); return; }
     const nr=volgendKlusNummer();
-    const o={nummer:nr,type:'los',los:'1stop',aangemaakt:new Date().toISOString().slice(0,10),klant:voor,kenteken:'',meldcode:'',model:'Losse klus',basis:'',deadline,opdracht:{spuitwerk:regels,montage:[],interieur:[]},referentie:'',letop,letopInterieur:'',
-      stappen:[{id:'klus',titel:'Klus',wie:'1stop',foto:true,items:regels.map((t,i)=>({id:'c-'+(i+1),tekst:t}))},{id:'klaar',titel:'Klaar',wie:'1stop',foto:false,vereistFotoVan:['klus'],items:[{id:'k-klaar',tekst:'Alles nagelopen en gefotografeerd, klus is klaar'}]},{id:'aflevering-regelen',titel:'Afhandelen',wie:'Spéciale45',foto:false,vereistStappen:['klaar'],items:[{id:'r-fotos',tekst:"Foto's van 1stop gecontroleerd (akkoord)"},{id:'r-factuur',tekst:'Gefactureerd'},{id:'r-datum',tekst:'Opgehaald of geleverd aan '+voor}]}]};
+    const kt=String(fd.get('kenteken')||'').trim().toUpperCase(); const isMc=/^\d{4}$/.test(kt); const kenteken=isMc?'':kt.replace(/\s+/g,'-'); const meldcode=isMc?kt:'';
+    const o={nummer:nr,type:'los',los:'1stop',aangemaakt:new Date().toISOString().slice(0,10),klant:voor,kenteken,meldcode,model:'Losse klus',basis:'',deadline,opdracht:{spuitwerk:regels,montage:[],interieur:[]},referentie:'',letop,letopInterieur:'',
+      stappen:[{id:'klus',titel:'Klus',wie:'1stop',foto:true,fotoLabel:'Foto van het resultaat',items:regels.map((t,i)=>({id:'c-'+(i+1),tekst:t}))},{id:'klaar',titel:'Eindcontrole en klaar',wie:'1stop',foto:false,vereistFotoVan:['klus'],items:[{id:'k-lak',tekst:'Gecontroleerd op plekjes, stofjes en oneffenheden — ook randen en naden'},{id:'k-klaar',tekst:'Alles gefotografeerd, klus is klaar'}]},{id:'aflevering-regelen',titel:'Afhandelen',wie:'Spéciale45',foto:false,vereistStappen:['klaar'],items:[{id:'r-fotos',tekst:"Foto's van 1stop gecontroleerd (akkoord)"},{id:'r-factuur',tekst:'Gefactureerd'},{id:'r-datum',tekst:'Opgehaald of geleverd aan '+voor}]}]};
     try{ await S.db.doc('orders/'+nr).set(o); S.nieuwKlus=false; toast('Losse klus '+nr+' aangemaakt'); location.hash='#'+nr; }catch(err){ fail(err); }
   }
   function volgendLosNummer(){ let m=80000; S.orders.forEach(o=>{ const n=parseInt(o.nummer,10); if(n>=80000&&n<89999&&n>m) m=n; }); return String(m+1); }
