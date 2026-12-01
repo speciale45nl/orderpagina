@@ -310,7 +310,7 @@
 <script>
 (function(){
   'use strict';
-  const BUILD='2026-12-01T12:38:33';
+  const BUILD='2026-12-01T12:44:15';
   let laatsteCheck=0;
   async function checkVersie(){ // als app op het beginscherm blijft de oude pagina anders hangen
     const nu=Date.now(); if(nu-laatsteCheck<90000) return; laatsteCheck=nu;
@@ -502,6 +502,8 @@
         <div class="mini">${p.states.map((d,i)=>`<span class="${d?'done':(i===p.cur?'cur':'')}"></span>`).join('')}</div></a></li>`; };
     const klaarVoorMij=o=>{ const p=progress(mySteps(o),o._checks||{}); return p.cur<0||(isS45()&&o._st.afgeleverd&&!zonderVrijgave(o)); };
     if(!isS45()) list=list.filter(o=>!o.pauze); // geparkeerde orders ziet de werkplaats helemaal niet, tot Spéciale45 ze weer inplant
+    const laden=list.length>0&&!list.every(o=>o._cl&&o._pl)&&(Date.now()-(S.laadStart||0)<4000);
+    if(laden){ list=[]; if(!S.laadTimer) S.laadTimer=setTimeout(()=>{ S.laadTimer=null; if(!S.orderId) render(); },4200); }
     const pauze=list.filter(o=>o.pauze&&!klaarVoorMij(o)); const actief=list.filter(o=>!klaarVoorMij(o)&&!o.pauze); let af=list.filter(klaarVoorMij);
     let teFact=[]; if(S.role==='1stop'){ teFact=af.filter(o=>!factuurKlaar(o._checks)); af=af.filter(o=>factuurKlaar(o._checks)); }
     const aanZet=o=>isS45()&&!o.pauze&&((o._st.bezig||[]).some(b=>b.wie==='Spéciale45'&&!b.locked)||zonderVrijgave(o));
@@ -513,7 +515,7 @@
     const tussen=actief2.filter(o=>o.tussendoor), rest=actief2.filter(o=>!o.tussendoor);
     if(jij.length&&(tussen.length||rest.length)) h+=`<div style="font-weight:700;padding:14px 0 4px">Lopende orders</div>`;
     if(tussen.length) h+=`<div style="margin-top:4px"><div style="font-weight:700;padding:8px 0">🔧 Tussendoor afronden (${tussen.length})</div><div class="hint" style="margin-bottom:6px">Geen vaste datum — oppakken zodra er een gaatje is, naast de geplande orders.</div><ul class="orders">${tussen.map(li).join('')}</ul><div style="font-weight:700;padding:14px 0 8px">Geplande orders</div></div>`;
-    h += !rest.length ? `<div class="empty">${isS45()?'Geen lopende orders.':'Niets te doen op dit moment.'}</div>` : `<ul class="orders">${rest.map(li).join('')}</ul>`;
+    h += !rest.length ? `<div class="empty">${laden?'Orders laden…':(isS45()?'Geen lopende orders.':'Niets te doen op dit moment.')}</div>` : `<ul class="orders">${rest.map(li).join('')}</ul>`;
     if(teFact.length) h+=`<div style="margin-top:16px"><div style="font-weight:700;padding:8px 0">💶 Klaar — factuur nog maken (${teFact.length})</div><div class="hint" style="margin-bottom:6px">Deze blijven hier staan tot je op de order "Factuur gemaakt" tikt. Daar kun je de order ook als PDF opslaan.</div><ul class="orders">${teFact.map(li).join('')}</ul></div>`;
     if(pauze.length) h+=`<details class="archief" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700;padding:8px 0;color:var(--muted)">⏸ Even geparkeerd (${pauze.length})</summary><ul class="orders" style="margin-top:8px">${pauze.map(li).join('')}</ul></details>`;
     if(af.length) h+=`<details class="archief" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700;padding:8px 0;color:var(--muted)">${isS45()?'Afgeleverd':'Afgehandeld'} (${af.length})</summary><ul class="orders" style="margin-top:8px">${af.map(li).join('')}</ul></details>`;
@@ -1019,7 +1021,8 @@
   // ── data ──
   function clearSubs(){ S.unsub.forEach(u=>{ try{u();}catch(e){} }); S.unsub=[]; }
   function subscribe(){
-    clearSubs(); if(!S.db||!S.role) return;
+    clearSubs(); (S.orders||[]).forEach(o=>{ o._sub=false; }); // de luisteraars per order zijn zojuist gestopt: bij de volgende orders-snapshot opnieuw aanmaken, anders blijft de lijst op de oude vinkjes staan
+    if(!S.db||!S.role) return;
     S.unsub.push(S.db.collection('voorraad').onSnapshot(snap=>{ const m={}; snap.docs.forEach(d=>{ if(d.exists) m[d.id]=d.data(); }); S.voorraad=m; render(); },()=>{}));
     S.unsub.push(S.db.collection('tags').onSnapshot(snap=>{ const m={}; snap.docs.forEach(d=>{ if(d.exists) m[d.id]=d.data(); }); S.tags=m; if(S.route&&S.route.tag){ S.tagDoc=m[S.route.tag]||null; resolveRoute(); } render(); },()=>{}));
     if(S.route&&!S.route.order&&!S.orderId){ // sticker of kenteken: auto opzoeken
@@ -1032,11 +1035,12 @@
       if(isS45()) S.unsub.push(S.db.collection('tokens').onSnapshot(snap=>{ S.tokens=snap.docs.filter(d=>d.exists).map(d=>d.data()); render(); },()=>{}));
       S.unsub.push(S.db.collection('orders').onSnapshot(snap=>{
         const seen=new Set(S.orders.map(o=>o.id));
-        S.orders=snap.docs.filter(d=>d.exists).map(d=>{ const prev=S.orders.find(x=>x.id===d.id)||{}; return Object.assign({id:d.id,_checks:prev._checks||{},_log:prev._log||[],_photos:prev._photos||[],_sub:prev._sub},d.data()); });
+        if(!S.laadStart) S.laadStart=Date.now();
+        S.orders=snap.docs.filter(d=>d.exists).map(d=>{ const prev=S.orders.find(x=>x.id===d.id)||{}; return Object.assign({id:d.id,_checks:prev._checks||{},_log:prev._log||[],_photos:prev._photos||[],_sub:prev._sub,_cl:prev._cl||false,_pl:prev._pl||false},d.data()); });
         S.orders.forEach(o=>{ if(o._sub) return; o._sub=true;
-          S.unsub.push(S.db.collection('orders/'+o.id+'/checks').onSnapshot(cs=>{ const m={}; cs.docs.forEach(c=>{ if(c.exists) m[c.id]=c.data(); }); const t=S.orders.find(x=>x.id===o.id); if(t){ t._checks=m; autoOpdracht(t); if(!S.orderId) render(); } },()=>{}));
+          S.unsub.push(S.db.collection('orders/'+o.id+'/checks').onSnapshot(cs=>{ const m={}; cs.docs.forEach(c=>{ if(c.exists) m[c.id]=c.data(); }); const t=S.orders.find(x=>x.id===o.id); if(t){ t._checks=m; t._cl=true; autoOpdracht(t); if(!S.orderId) render(); } },()=>{ const t=S.orders.find(x=>x.id===o.id); if(t&&!t._cl){ t._cl=true; if(!S.orderId) render(); } }));
           S.unsub.push(S.db.collection('orders/'+o.id+'/log').onSnapshot(ls=>{ const t=S.orders.find(x=>x.id===o.id); if(t){ t._log=ls.docs.filter(d=>d.exists).map(d=>d.data()); if(!S.orderId) render(); } },()=>{}));
-          S.unsub.push(S.db.collection('orders/'+o.id+'/photos').onSnapshot(ps=>{ const t=S.orders.find(x=>x.id===o.id); if(t){ t._photos=ps.docs.filter(d=>d.exists).map(d=>d.data()); if(!S.orderId) render(); } },()=>{})); });
+          S.unsub.push(S.db.collection('orders/'+o.id+'/photos').onSnapshot(ps=>{ const t=S.orders.find(x=>x.id===o.id); if(t){ t._photos=ps.docs.filter(d=>d.exists).map(d=>d.data()); t._pl=true; if(!S.orderId) render(); } },()=>{ const t=S.orders.find(x=>x.id===o.id); if(t&&!t._pl){ t._pl=true; if(!S.orderId) render(); } })); });
         render(); },()=>render()));
       return;
     }
