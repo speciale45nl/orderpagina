@@ -20,6 +20,23 @@ if [ "$WAT" = rules ] || [ "$WAT" = alles ]; then
   fi
   firebase deploy --only firestore:rules --project "$P" --non-interactive && echo "REGELS OK"
 fi
+if [ "$WAT" = fix ]; then
+  # Eenmalige reparatie: rechten voor het build-account + half aangemaakte functies opruimen, daarna opnieuw deployen
+  PN=$(gcloud projects describe "$P" --format='value(projectNumber)')
+  SA="$PN-compute@developer.gserviceaccount.com"
+  echo "== rechten voor $SA =="
+  for R in roles/cloudbuild.builds.builder roles/artifactregistry.writer roles/logging.logWriter roles/storage.objectViewer roles/eventarc.eventReceiver roles/run.invoker roles/run.builder roles/pubsub.publisher; do
+    gcloud projects add-iam-policy-binding "$P" --member="serviceAccount:$SA" --role="$R" --condition=None --quiet >/dev/null && echo "  ok $R" || echo "  (mislukt) $R"
+  done
+  gcloud services enable cloudbuild.googleapis.com run.googleapis.com eventarc.googleapis.com cloudscheduler.googleapis.com artifactregistry.googleapis.com pubsub.googleapis.com cloudfunctions.googleapis.com --project "$P" --quiet
+  echo "== oude/halve functies opruimen =="
+  for F in orderEvent subEvent ochtend; do
+    gcloud functions delete "$F" --region europe-west4 --gen2 --project "$P" --quiet 2>/dev/null && echo "  verwijderd $F" || echo "  (niet aanwezig) $F"
+  done
+  gcloud run services delete meldingen-order --region europe-west1 --project "$P" --quiet 2>/dev/null && echo "  verwijderd oude Cloud Run meldingen-order" || true
+  echo "== 60 s wachten tot de rechten doorwerken =="; sleep 60
+  WAT=functions
+fi
 if [ "$WAT" = functions ] || [ "$WAT" = alles ]; then
   (cd functions && npm install --no-audit --no-fund --silent) && firebase deploy --only functions --project "$P" --non-interactive --force && echo "FUNCTIES OK"
 fi
