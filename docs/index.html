@@ -310,7 +310,7 @@
 <script>
 (function(){
   'use strict';
-  const BUILD='2026-12-01T13:00:42';
+  const BUILD='2026-12-01T13:07:19';
   let laatsteCheck=0;
   async function checkVersie(){ // als app op het beginscherm blijft de oude pagina anders hangen
     const nu=Date.now(); if(nu-laatsteCheck<90000) return; laatsteCheck=nu;
@@ -383,7 +383,9 @@
   function fotosOk(o,st,photos){ const need=st.vereistFotoVan||[]; return need.every(id=>photos.some(f=>f.stap===id)); }
   // Zachte vereisten: de afleverstap van 1stop wacht niet meer hard op de vrijgave van Spéciale45 (die kwam in de praktijk altijd te laat) — wel een waarschuwing
   const zacht=(o,st,id)=>['afleveren','ophalen'].includes(st.id)&&stapWie(o,id)==='Spéciale45';
-  function stappenOk(o,st,checks){ const need=(st.vereistStappen||[]).filter(id=>!zacht(o,st,id)); return need.every(id=>{ const x=(o.stappen||[]).find(y=>y.id===id); return x&&stepDone(x,checks); }); }
+  // harde vereisten: de vrijgave door Spéciale45 telt niet mee (zacht), maar afleveren/ophalen kan pas ná de eigen eindcontrole ('klaar')
+  function hardVereist(o,st){ const need=(st.vereistStappen||[]).filter(id=>!zacht(o,st,id)); if(['afleveren','ophalen'].includes(st.id)&&!need.includes('klaar')&&(o.stappen||[]).some(x=>x.id==='klaar')) need.push('klaar'); return need; }
+  function stappenOk(o,st,checks){ return hardVereist(o,st).every(id=>{ const x=(o.stappen||[]).find(y=>y.id===id); return x&&stepDone(x,checks); }); }
   function zachtOpen(o,st,checks){ return (st.vereistStappen||[]).filter(id=>zacht(o,st,id)).filter(id=>{ const x=(o.stappen||[]).find(y=>y.id===id); return !(x&&stepDone(x,checks)); }); }
   const zonderVrijgave=o=>{ const all=o.stappen||[], c=o._checks||{}; const af=all.find(x=>x.id==='afleveren'||x.id==='ophalen'); if(!af||!stepDone(af,c)) return false; return zachtOpen(o,af,c).length>0; };
   const WIJZ_VOOR=['1stop','Interieurspecialist'];
@@ -808,7 +810,7 @@
         ${fotoLock?`<div class="bd hint" style="padding-bottom:0">Eerst foto's toevoegen bij ${esc((st.vereistFotoVan||[]).map(id=>stapNaam(o,id)).join(' en '))}.</div>`:''}
         ${(st.id==='afleveren'||st.id==='ophalen')&&(o.afleverWijze||o.afleverAdres)?`<div class="bd" style="padding-bottom:0"><span class="req">${o.afleverWijze==='ophalen'?'🏠 Klant haalt de auto op bij 1stop':'🚚 1stop bezorgt de auto bij de klant'}${o.afleverAdres?' — '+esc(o.afleverAdres):''}${o.afleverNotitie?' · '+esc(o.afleverNotitie):''}</span></div>`:''}
         ${!stapLock&&!done&&zachtOpen(o,st,S.checks).length?`<div class="bd" style="padding-bottom:0"><span class="req">⚠ Spéciale45 heeft deze auto nog niet vrijgegeven (${esc(zachtOpen(o,st,S.checks).map(id=>stapNaam(o,id)).join(', '))}). Alleen afleveren als dat met Spéciale45 is afgestemd — vink daarna gewoon af.</span></div>`:''}
-        ${stapLock?`<div class="bd hint" style="padding-bottom:0">Wacht op ${esc((st.vereistStappen||[]).filter(id=>{ const x=(o.stappen||[]).find(y=>y.id===id); return !(x&&stepDone(x,S.checks)); }).map(id=>stapWie(o,id)+': '+stapNaam(o,id)).join(' en '))}.</div>`:''}
+        ${stapLock?`<div class="bd hint" style="padding-bottom:0">Wacht op ${esc(hardVereist(o,st).filter(id=>{ const x=(o.stappen||[]).find(y=>y.id===id); return !(x&&stepDone(x,S.checks)); }).map(id=>stapWie(o,id)+': '+stapNaam(o,id)).join(' en '))}.</div>`:''}
         <ul class="items">${items.map(it=>{ const c=S.checks[it.id], d=!!(c&&c.done), ok=canTick&&(!locked||d);
           const vraag=d&&S.tel[it.id]&&(it.telt||[]).length?`<div class="telvraag"><b>Even tellen: hoeveel liggen er nu nog?</b>${(it.telt||[]).map(pid=>{ const v=S.voorraad[pid]||{}; const n=(typeof v.aantal==='number')?Math.max(0,v.aantal-1):''; return `<div class="rij"><span>${esc(partNaam(pid))}</span><input type="number" inputmode="numeric" min="0" data-telvraag="${esc(pid)}" value="${n}" placeholder="?" style="width:72px;height:40px;text-align:center;font:inherit;font-size:18px;font-weight:700;border:1px solid var(--line-strong);border-radius:8px;background:var(--paper);color:var(--ink)"></div>`; }).join('')}<div class="acties"><button type="button" class="btn primary" data-telsave="${esc(it.id)}">Opslaan</button><button type="button" class="later" data-tellater="${esc(it.id)}">Later</button></div></div>`:'';
           return `<li class="${d?'done':''}"><label class="${ok?'':'ro'} ${locked&&!d?'locked':''}"><input type="checkbox" id="chk-${esc(it.id)}" data-item="${esc(it.id)}" ${d?'checked':''} ${ok?'':'disabled'}><span><span class="t">${esc(it.tekst)}</span>${d?`<span class="meta">${esc(c.by||'')} · ${esc(fmt(c.at))}</span>`:''}</span></label>${vraag}</li>`; }).join('')}</ul>
