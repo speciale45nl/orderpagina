@@ -310,7 +310,7 @@
 <script>
 (function(){
   'use strict';
-  const BUILD='2026-12-01T10:11:08';
+  const BUILD='2026-12-01T11:32:46';
   let laatsteCheck=0;
   async function checkVersie(){ // als app op het beginscherm blijft de oude pagina anders hangen
     const nu=Date.now(); if(nu-laatsteCheck<90000) return; laatsteCheck=nu;
@@ -376,7 +376,11 @@
   const FOTO_LABELS={spuitwerk:'Snelle foto spuitwerk',montage:'Snelle interieurfoto',afleveren:'Afleverfoto voor insta',interieur:'Snelle foto van de set'};
   const fotoLabel=st=>st.fotoLabel||FOTO_LABELS[st.id]||'Foto maken';
   function fotosOk(o,st,photos){ const need=st.vereistFotoVan||[]; return need.every(id=>photos.some(f=>f.stap===id)); }
-  function stappenOk(o,st,checks){ const need=st.vereistStappen||[]; return need.every(id=>{ const x=(o.stappen||[]).find(y=>y.id===id); return x&&stepDone(x,checks); }); }
+  // Zachte vereisten: de afleverstap van 1stop wacht niet meer hard op de vrijgave van Spéciale45 (die kwam in de praktijk altijd te laat) — wel een waarschuwing
+  const zacht=(o,st,id)=>['afleveren','ophalen'].includes(st.id)&&stapWie(o,id)==='Spéciale45';
+  function stappenOk(o,st,checks){ const need=(st.vereistStappen||[]).filter(id=>!zacht(o,st,id)); return need.every(id=>{ const x=(o.stappen||[]).find(y=>y.id===id); return x&&stepDone(x,checks); }); }
+  function zachtOpen(o,st,checks){ return (st.vereistStappen||[]).filter(id=>zacht(o,st,id)).filter(id=>{ const x=(o.stappen||[]).find(y=>y.id===id); return !(x&&stepDone(x,checks)); }); }
+  const zonderVrijgave=o=>{ const all=o.stappen||[], c=o._checks||{}; const af=all.find(x=>x.id==='afleveren'||x.id==='ophalen'); if(!af||!stepDone(af,c)) return false; return zachtOpen(o,af,c).length>0; };
   const WIJZ_VOOR=['1stop','Interieurspecialist'];
   const wijzId=(w,rol)=>'w-'+w.id+'-'+rol;
   const wijzGezien=(checks,w,rol)=>{ const c=checks[wijzId(w,rol)]; return !!(c&&c.done); };
@@ -473,6 +477,7 @@
       if(isS45()&&x.ongezien.length) pills.push(`<span class="pill bad">✎ wijziging niet gezien: ${esc(x.ongezien.join(', '))}</span>`);
       if(!isS45()&&wijzVoorMij(o).some(w=>!wijzGezien(o._checks||{},w,S.role))) pills.push('<span class="pill bad">✎ gewijzigd, bekijk</span>');
       if(isS45()){
+        if(zonderVrijgave(o)) pills.push('<span class="pill bad">⚠ Afgeleverd zonder jouw vrijgave — rond Aflevering regelen af</span>');
         if(p.cur<0||x.afgeleverd) pills.push('<span class="pill ok">Afgeleverd</span>');
         else {
           if(x.controle) pills.push('<span class="pill cur">✓ Klaar bij 1stop · jouw akkoord nodig</span>'); else if(x.klaar) pills.push('<span class="pill ok">Klaar bij 1stop</span>');
@@ -488,11 +493,11 @@
         <div class="sub">${isInt()?'order '+esc(o.nummer):(o.type==='los'?'losse klus · order '+esc(o.nummer):esc(o.klant)+' · meldcode '+esc(o.meldcode||'—')+' · order '+esc(o.nummer))}</div>
         <div class="flags">${pills.join('')}</div>
         <div class="mini">${p.states.map((d,i)=>`<span class="${d?'done':(i===p.cur?'cur':'')}"></span>`).join('')}</div></a></li>`; };
-    const klaarVoorMij=o=>{ const p=progress(mySteps(o),o._checks||{}); return p.cur<0||(isS45()&&o._st.afgeleverd); };
+    const klaarVoorMij=o=>{ const p=progress(mySteps(o),o._checks||{}); return p.cur<0||(isS45()&&o._st.afgeleverd&&!zonderVrijgave(o)); };
     if(!isS45()) list=list.filter(o=>!o.pauze); // geparkeerde orders ziet de werkplaats helemaal niet, tot Spéciale45 ze weer inplant
     const pauze=list.filter(o=>o.pauze&&!klaarVoorMij(o)); const actief=list.filter(o=>!klaarVoorMij(o)&&!o.pauze); let af=list.filter(klaarVoorMij);
     let teFact=[]; if(S.role==='1stop'){ teFact=af.filter(o=>!factuurKlaar(o._checks)); af=af.filter(o=>factuurKlaar(o._checks)); }
-    const aanZet=o=>isS45()&&!o.pauze&&(o._st.bezig||[]).some(b=>b.wie==='Spéciale45'&&!b.locked);
+    const aanZet=o=>isS45()&&!o.pauze&&((o._st.bezig||[]).some(b=>b.wie==='Spéciale45'&&!b.locked)||zonderVrijgave(o));
     const jij=actief.filter(aanZet); const actief2=actief.filter(o=>!aanZet(o));
     if(jij.length) h+=`<div style="margin-top:4px"><div style="font-weight:700;padding:8px 0">👉 Jij bent aan zet (${jij.length})</div><div class="hint" style="margin-bottom:6px">Hier wacht de werkplaats op jou: vrijgeven, voorkap versturen, pinstripe of akkoord. Zolang dit open staat kan 1stop de volgende stap niet afvinken.</div><ul class="orders">${jij.map(li).join('')}</ul></div>`;
     const tussen=actief2.filter(o=>o.tussendoor), rest=actief2.filter(o=>!o.tussendoor);
@@ -785,6 +790,7 @@
       h+=`<section class="card step ${done?'done':(cur?'cur':'')} ${open?'':'dicht'}" id="stap-${esc(st.id)}"><div class="hd" data-toggle="${esc(st.id)}"><span class="title"><span class="num">${done?'✓':i+1}</span>${esc(st.titel)}</span>
         <span>${isS45()?`<span class="pill wie">${esc(st.wie)}</span>`:''}${!done&&nDone?`<span class="teller">${nDone}/${items.length}</span>`:''}<span class="pill ${done?'ok':(cur?'cur':'todo')}">${done?'Klaar':(cur?'Nu':(locked?'Wacht':'Later'))}</span><span class="chev">${open?'▲':'▼'}</span></span></div><div class="stepbody" ${open?'':'hidden'}>
         ${fotoLock?`<div class="bd hint" style="padding-bottom:0">Eerst foto's toevoegen bij ${esc((st.vereistFotoVan||[]).map(id=>stapNaam(o,id)).join(' en '))}.</div>`:''}
+        ${!stapLock&&!done&&zachtOpen(o,st,S.checks).length?`<div class="bd" style="padding-bottom:0"><span class="req">⚠ Spéciale45 heeft deze auto nog niet vrijgegeven (${esc(zachtOpen(o,st,S.checks).map(id=>stapNaam(o,id)).join(', '))}). Alleen afleveren als dat met Spéciale45 is afgestemd — vink daarna gewoon af.</span></div>`:''}
         ${stapLock?`<div class="bd hint" style="padding-bottom:0">Wacht op ${esc((st.vereistStappen||[]).filter(id=>{ const x=(o.stappen||[]).find(y=>y.id===id); return !(x&&stepDone(x,S.checks)); }).map(id=>stapWie(o,id)+': '+stapNaam(o,id)).join(' en '))}.</div>`:''}
         <ul class="items">${items.map(it=>{ const c=S.checks[it.id], d=!!(c&&c.done), ok=canTick&&(!locked||d);
           const vraag=d&&S.tel[it.id]&&(it.telt||[]).length?`<div class="telvraag"><b>Even tellen: hoeveel liggen er nu nog?</b>${(it.telt||[]).map(pid=>{ const v=S.voorraad[pid]||{}; const n=(typeof v.aantal==='number')?Math.max(0,v.aantal-1):''; return `<div class="rij"><span>${esc(partNaam(pid))}</span><input type="number" inputmode="numeric" min="0" data-telvraag="${esc(pid)}" value="${n}" placeholder="?" style="width:72px;height:40px;text-align:center;font:inherit;font-size:18px;font-weight:700;border:1px solid var(--line-strong);border-radius:8px;background:var(--paper);color:var(--ink)"></div>`; }).join('')}<div class="acties"><button type="button" class="btn primary" data-telsave="${esc(it.id)}">Opslaan</button><button type="button" class="later" data-tellater="${esc(it.id)}">Later</button></div></div>`:'';

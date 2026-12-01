@@ -8,6 +8,7 @@
 // - geen foto's of andere privégegevens in een melding.
 'use strict';
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
@@ -159,4 +160,34 @@ exports.subEvent = onDocumentWritten('orders/{nr}/{sub}/{id}', async ev => {
   if (!ev.data.after.exists) return;
   if (ev.params.sub === 'checks') return stapKlaar({ params: { nr: ev.params.nr, item: ev.params.id }, data: ev.data });
   if (ev.params.sub === 'log') return ev.data.before.exists ? probleemOpgelost(ev) : opmerking(ev);
+});
+
+// 6. Ochtendoverzicht (ma–za 07:30): wat staat er open per rol — zodat afvinken niet pas achteraf gebeurt
+const stepDone = (st, m) => (st.items || []).length > 0 && (st.items || []).every(i => m[i.id] && m[i.id].done);
+exports.ochtend = onSchedule({ schedule: '30 7 * * 1-6', timeZone: 'Europe/Amsterdam' }, async () => {
+  const snap = await db.collection('orders').get();
+  const per = { '1stop': [], Interieurspecialist: [], 'Spéciale45': [] };
+  for (const d of snap.docs) {
+    const o = d.data(); if (o.pauze) continue;
+    const cs = await db.collection('orders/' + d.id + '/checks').get(); const m = {}; cs.docs.forEach(c => { m[c.id] = c.data(); });
+    const ph = await db.collection('orders/' + d.id + '/photos').get(); const fotoStappen = new Set(ph.docs.map(p => p.data().stap));
+    const all = o.stappen || [];
+    const af = all.find(s => s.id === 'afleveren' || s.id === 'ophalen' || s.id === 'ontvangst'); if (af && stepDone(af, m)) continue; // klaar
+    for (const rol of Object.keys(per)) {
+      const mijn = all.filter(s => s.wie === rol); if (!mijn.length) continue;
+      const open = mijn.find(s => !stepDone(s, m)); if (!open) continue;
+      const fotoMist = (open.vereistFotoVan || []).filter(id => !fotoStappen.has(id)).map(id => (all.find(s => s.id === id) || {}).titel || id);
+      const wachtOp = (open.vereistStappen || []).filter(id => { const x = all.find(s => s.id === id); return x && x.wie !== rol && !stepDone(x, m); }).map(id => (all.find(s => s.id === id) || {}).wie);
+      if (rol !== 'Spéciale45' && wachtOp.length && !fotoMist.length) continue; // wacht op een ander: niet zeuren
+      const dl = rol === 'Interieurspecialist' ? (o.interieurDeadline || (o.type === 'los' ? o.deadline : minDagen(o.deadline, 7))) : o.deadline;
+      const teLaat = dl && dl < new Date().toISOString().slice(0, 10);
+      per[rol].push({ nr: d.id, tekst: autoTekst(o, rol) + ' · ' + open.titel + (fotoMist.length ? ' (foto\'s ontbreken: ' + fotoMist.join(', ') + ')' : '') + (dl ? ' · vóór ' + fmtD(dl) + (teLaat ? ' ⚠ te laat' : '') : ''), dl: dl || '9999' });
+    }
+  }
+  for (const rol of Object.keys(per)) {
+    const lijst = per[rol].sort((a, b) => a.dl.localeCompare(b.dl)); if (!lijst.length) continue;
+    const kop = rol === 'Spéciale45' ? `Jij bent aan zet bij ${lijst.length} order${lijst.length > 1 ? 's' : ''}` : `Vandaag open: ${lijst.length} ${rol === 'Interieurspecialist' ? 'bestelling' : 'auto'}${lijst.length > 1 ? (rol === 'Interieurspecialist' ? 'en' : "'s") : ''}`;
+    const body = lijst.slice(0, 4).map(x => '• ' + x.tekst).join('\n') + (lijst.length > 4 ? `\n… en nog ${lijst.length - 4}` : '');
+    await stuur(rol, { nr: lijst[0].nr, tag: 'ochtend-' + rol, title: kop, body });
+  }
 });
