@@ -46,7 +46,8 @@ async function stuur(rol, m) {
   if (!tokens.length) { logger.info('geen telefoons voor ' + rol); return; }
   const link = SITE + (m.nr ? '#' + m.nr : '');
   const title = kort(m.title, 70), body = kort(m.body, 140);
-  const res = await admin.messaging().sendEachForMulticast({
+  let res;
+  try { res = await admin.messaging().sendEachForMulticast({
     tokens,
     notification: { title, body },
     data: { nr: String(m.nr || ''), link },
@@ -55,7 +56,12 @@ async function stuur(rol, m) {
       notification: { title, body, icon: SITE + 'icon-192.png', badge: SITE + 'icon-192.png', tag: m.tag || ('s45-' + (m.nr || 'x')), renotify: true, data: { link } },
       fcmOptions: { link },
     },
-  });
+  }); } catch (err) {
+    logger.error('versturen mislukt', err);
+    const fout = String((err && (err.code + ': ' + err.message)) || err).slice(0, 300);
+    await Promise.all(tokens.map(t => db.doc('tokens/' + t).set({ laatst: new Date().toISOString(), laatstOk: false, laatstFout: fout, laatstTitel: title }, { merge: true }).catch(() => {})));
+    return;
+  }
   const weg = [];
   res.responses.forEach((r, i) => {
     if (r.success) return;
@@ -64,6 +70,9 @@ async function stuur(rol, m) {
     if (/registration-token-not-registered|invalid-registration-token|invalid-argument/.test(code)) weg.push(tokens[i]);
   });
   await Promise.all(weg.map(t => db.doc('tokens/' + t).delete().catch(() => {})));
+  // Ontvangstbewijs per telefoon, zodat in de app te zien is of versturen lukt (en zo niet: waarom)
+  const nu = new Date().toISOString();
+  await Promise.all(res.responses.map((r, i) => weg.includes(tokens[i]) ? null : db.doc('tokens/' + tokens[i]).set({ laatst: nu, laatstOk: !!r.success, laatstFout: r.success ? '' : String((r.error && (r.error.code + ': ' + r.error.message)) || 'onbekend').slice(0, 300), laatstTitel: title }, { merge: true }).catch(() => {})));
   logger.info(`melding "${title}" → ${rol}: ${res.successCount} ok, ${res.failureCount} mislukt`);
 }
 

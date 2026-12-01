@@ -37,6 +37,18 @@ if [ "$WAT" = fix ]; then
   echo "== 60 s wachten tot de rechten doorwerken =="; sleep 60
   WAT=functions
 fi
+if [ "$WAT" = meldingen ]; then
+  # De functie draait als het standaard-account van dit project; dat account moet de orderdatabase mogen lezen en meldingen mogen versturen
+  PN=$(gcloud projects describe "$P" --format='value(projectNumber)')
+  SA="$PN-compute@developer.gserviceaccount.com"
+  echo "== rechten voor $SA: database lezen + meldingen versturen =="
+  for R in roles/datastore.user roles/firebasecloudmessaging.admin; do
+    gcloud projects add-iam-policy-binding "$P" --member="serviceAccount:$SA" --role="$R" --condition=None --quiet >/dev/null && echo "  ok $R" || echo "  (mislukt) $R"
+  done
+  gcloud services enable fcm.googleapis.com firestore.googleapis.com --project "$P" --quiet && echo "  ok API's"
+  echo "== 45 s wachten tot de rechten doorwerken =="; sleep 45
+  WAT=functions
+fi
 if [ "$WAT" = functions ] || [ "$WAT" = alles ]; then
   (cd functions && npm install --no-audit --no-fund --silent) && firebase deploy --only functions --project "$P" --non-interactive --force && echo "FUNCTIES OK"
 fi
