@@ -310,7 +310,7 @@
 <script>
 (function(){
   'use strict';
-  const BUILD='2026-11-24T18:08:31';
+  const BUILD='2026-12-01T10:11:08';
   let laatsteCheck=0;
   async function checkVersie(){ // als app op het beginscherm blijft de oude pagina anders hangen
     const nu=Date.now(); if(nu-laatsteCheck<90000) return; laatsteCheck=nu;
@@ -480,7 +480,7 @@
           lopend.forEach(b=>pills.push(`<span class="pill ${b.wie==='Spéciale45'?'cur':'wacht'}">${b.wie==='Spéciale45'?'Jij':esc(b.wie)} · ${esc(b.titel)}</span>`));
           if(!lopend.length&&!x.klaar) pills.push('<span class="pill todo">Wacht</span>');
         }
-      } else if(p.cur<0){ pills.push('<span class="pill ok">Jouw werk klaar</span>'); if(S.role==='1stop'&&!factuurKlaar(o._checks)) pills.push('<span class="pill cur">💶 Factuur nog maken</span>'); } else { const mijn=curVoor(o,o._checks||{},o._photos||[],S.role); if(mijn&&mijn.locked){ const stp=(o.stappen||[]).find(y=>y.id===mijn.id); const wie=(stp.vereistStappen||[]).map(id=>stapWie(o,id)).filter(Boolean)[0]; pills.push(`<span class="pill todo">${wie?'Wacht op '+esc(wie):'Eerst foto\'s'} · ${esc(mijn.titel)}</span>`); } else pills.push(`<span class="pill cur">${esc(st[p.cur].titel)}</span>`); }
+      } else if(p.cur<0){ pills.push('<span class="pill ok">Jouw werk klaar</span>'); if(S.role==='1stop'&&!factuurKlaar(o._checks)) pills.push('<span class="pill cur">💶 Factuur nog maken</span>'); } else { const mijn=curVoor(o,o._checks||{},o._photos||[],S.role); if(mijn&&mijn.locked){ const stp=(o.stappen||[]).find(y=>y.id===mijn.id); const wie=(stp.vereistStappen||[]).map(id=>stapWie(o,id)).filter(Boolean)[0]; if(wie) pills.push(`<span class="pill todo">Wacht op ${esc(wie)} · ${esc(mijn.titel)}</span>`); else pills.push(`<span class="pill bad">📷 Foto's ontbreken bij ${esc((stp.vereistFotoVan||[]).filter(id=>!(o._photos||[]).some(f=>f.stap===id)).map(id=>stapNaam(o,id)).join(' en '))} — daarna ${esc(mijn.titel)}</span>`); } else pills.push(`<span class="pill cur">${esc(st[p.cur].titel)}</span>`); }
       if(dl&&!(p.cur<0||x.afgeleverd)) pills.push(`<span class="pill ${du!==null&&du<=3?'bad':'todo'}">${deadlineLabel()} ${esc(fmtD(dl))}${du!==null?(du<0?' · te laat':` · ${du} dg`):''}</span>`);
       if(isS45()&&x.dagen!==null&&x.dagen>=3) pills.push(`<span class="pill todo">${x.dagen} dagen stil</span>`);
       const nn=isInt()?'':tagVan(o.kenteken,o.meldcode);
@@ -492,7 +492,11 @@
     if(!isS45()) list=list.filter(o=>!o.pauze); // geparkeerde orders ziet de werkplaats helemaal niet, tot Spéciale45 ze weer inplant
     const pauze=list.filter(o=>o.pauze&&!klaarVoorMij(o)); const actief=list.filter(o=>!klaarVoorMij(o)&&!o.pauze); let af=list.filter(klaarVoorMij);
     let teFact=[]; if(S.role==='1stop'){ teFact=af.filter(o=>!factuurKlaar(o._checks)); af=af.filter(o=>factuurKlaar(o._checks)); }
-    const tussen=actief.filter(o=>o.tussendoor), rest=actief.filter(o=>!o.tussendoor);
+    const aanZet=o=>isS45()&&!o.pauze&&(o._st.bezig||[]).some(b=>b.wie==='Spéciale45'&&!b.locked);
+    const jij=actief.filter(aanZet); const actief2=actief.filter(o=>!aanZet(o));
+    if(jij.length) h+=`<div style="margin-top:4px"><div style="font-weight:700;padding:8px 0">👉 Jij bent aan zet (${jij.length})</div><div class="hint" style="margin-bottom:6px">Hier wacht de werkplaats op jou: vrijgeven, voorkap versturen, pinstripe of akkoord. Zolang dit open staat kan 1stop de volgende stap niet afvinken.</div><ul class="orders">${jij.map(li).join('')}</ul></div>`;
+    const tussen=actief2.filter(o=>o.tussendoor), rest=actief2.filter(o=>!o.tussendoor);
+    if(jij.length&&(tussen.length||rest.length)) h+=`<div style="font-weight:700;padding:14px 0 4px">Lopende orders</div>`;
     if(tussen.length) h+=`<div style="margin-top:4px"><div style="font-weight:700;padding:8px 0">🔧 Tussendoor afronden (${tussen.length})</div><div class="hint" style="margin-bottom:6px">Geen vaste datum — oppakken zodra er een gaatje is, naast de geplande orders.</div><ul class="orders">${tussen.map(li).join('')}</ul><div style="font-weight:700;padding:14px 0 8px">Geplande orders</div></div>`;
     h += !rest.length ? `<div class="empty">${isS45()?'Geen lopende orders.':'Niets te doen op dit moment.'}</div>` : `<ul class="orders">${rest.map(li).join('')}</ul>`;
     if(teFact.length) h+=`<div style="margin-top:16px"><div style="font-weight:700;padding:8px 0">💶 Klaar — factuur nog maken (${teFact.length})</div><div class="hint" style="margin-bottom:6px">Deze blijven hier staan tot je op de order "Factuur gemaakt" tikt. Daar kun je de order ook als PDF opslaan.</div><ul class="orders">${teFact.map(li).join('')}</ul></div>`;
