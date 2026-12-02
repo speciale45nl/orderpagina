@@ -177,6 +177,16 @@
   .item .st{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:12px;background:var(--accent-soft);color:var(--muted)}
   .item .st.ok{background:var(--ok-bg);color:var(--ok)} .item .st.warn{background:var(--warn-bg);color:var(--warn)} .item .st.bad{background:var(--bad-bg);color:var(--bad)}
   .adds{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  /* projecten */
+  .card>.hd .btn{white-space:nowrap}
+  .card>.hd .btn+.btn{margin-left:6px}
+  @media (max-width:480px){ .card>.hd .wide{display:none} }
+  .projs{border-bottom:1px solid var(--line);margin:0 -16px 14px;padding:0 16px 14px}
+  .projs .list{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto}
+  .proj{display:flex;align-items:center;gap:6px}
+  .proj .item{min-height:50px;flex:1;min-width:0;width:auto}
+  .proj .del{flex:none}
+  .proj .open{font-size:11px;font-weight:800;color:var(--ok);background:var(--ok-bg);border-radius:6px;padding:1px 6px;margin-left:7px;vertical-align:1px}
   .editor{border-top:1px solid var(--line);margin:14px -16px 0;padding:12px 16px 2px}
   .edhd{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:700}
   .edhd .sp{flex:1}
@@ -215,8 +225,18 @@
 
     <!-- 1. Opdracht -->
     <section class="card" id="c-job">
-      <div class="hd"><span class="num">1</span>Opdracht<span class="sp"></span><button class="btn sec sm" id="b-reset" type="button">Nieuwe opdracht</button></div>
+      <div class="hd"><span class="num">1</span>Opdracht<span class="sp"></span><button class="btn sec sm" id="b-projs" type="button" aria-expanded="false" aria-controls="projs">Projecten</button><button class="btn sec sm" id="b-reset" type="button">Nieuw<span class="wide"> project</span></button></div>
       <div class="bd">
+        <div class="projs hidden" id="projs">
+          <div class="list" id="proj-list"></div>
+          <p class="small muted hidden" id="proj-none" style="margin:0">Nog geen opgeslagen projecten. Zodra je een klantnaam of sticker invult, wordt het project vanzelf bewaard.</p>
+          <div class="btns mt">
+            <button class="btn sec sm" type="button" id="proj-export">Opslaan als bestand</button>
+            <button class="btn sec sm" type="button" id="proj-import">Bestand openen</button>
+            <input type="file" id="proj-file" accept=".json,application/json" class="hidden">
+          </div>
+          <p class="small muted" style="margin:8px 0 0">Alles wordt vanzelf bewaard, in deze browser. Verder werken op een andere computer of in een andere browser? Kies <b>Opslaan als bestand</b> en open dat bestand daar met <b>Bestand openen</b>.</p>
+        </div>
         <div class="row">
           <label class="fld"><span>Klant</span><input id="f-klant" autocomplete="off" placeholder="Bijv. Bakkerij Jansen"></label>
           <label class="fld"><span>Ordernummer</span><input id="f-order" inputmode="numeric" autocomplete="off" placeholder="Bijv. 20250583"></label>
@@ -526,14 +546,14 @@ const DIMS_VERSION = 2;
 const midV = d => { const [a, b] = DOOR.band(d); return (a + b) / 2; };
 const FOILS = [['Zwart','#111111'],['Wit','#ffffff'],['Grijs','#8a8d8f'],['Rood','#c62828'],['Blauw','#1f4e9c'],['Groen','#2e7d32'],['Goud','#c9a24a']];
 const QRCOLS = [['Zwart','#111111'],['Donkerblauw','#14295a'],['Donkergroen','#1f4d2b'],['Donkerrood','#7a1c1c']];
-const KEY = 's45-belettering-v2', KEY_OLD = 's45-belettering-v1';
+const KEY = 's45-belettering-v2', KEY_OLD = 's45-belettering-v1', DB_NAME = 's45-belettering', PROJ_FMT = 's45-belettering-project';
 const TYPES = {logo:'Logo', tekst:'Tekst', qr:'QR-code'};
 const VIEWNAME = {L:'linkerkant', R:'rechterkant', F:'voorkant', B:'achterkant'};
 const WHERE_SHORT = {LR:'Beide deuren', L:'Links', R:'Rechts', F:'Voor', B:'Achter'};
 
 const S = {
   job:{klant:'', order:'', kenteken:'', opm:''},
-  items:[], active:null, view:'L', zoom:'deur', model:'topolino', per:{}, car:CARS[0][1], roof:null, dims:{...DEF}
+  items:[], active:null, view:'L', zoom:'deur', model:'topolino', per:{}, car:CARS[0][1], roof:null, dims:{...DEF}, pid:null
 };
 
 const $ = (s, r=document) => r.querySelector(s);
@@ -2328,17 +2348,25 @@ function serL(L){
   return l;
 }
 function deL(l){ if (l && l.kind === 'pdf') l.pdf = {bytes:unb64(l.pdf.b64), crop:l.pdf.crop}; return l; }
-let saveT;
-function save(){ clearTimeout(saveT); saveT = setTimeout(() => {
-  try {
-    const o = {v:2, job:S.job, active:S.active, view:S.view, zoom:S.zoom, model:MID, per:S.per, car:S.car, roof:S.roof, dims:S.dims, dimsVer:DIMS_VERSION,
-      items:S.items.map(it => ({id:it.id, type:it.type, text:it.text, qr:it.qr, where:it.where, linked:it.linked, place:it.place, soort:it.soort, finish:it.finish, foil:it.foil, cmyk:it.cmyk, L:it.L ? serL(it.L) : null}))};
-    let s = JSON.stringify(o);
-    if (s.length > 4.5e6){ for (const x of o.items) if (x.L){ delete x.L.srcText; delete x.L.traceSrc; delete x.L.svgOrig; if (x.L.raster) delete x.L.raster.src; } s = JSON.stringify(o); }
+let saveT, dirty = false;
+// De hele opdracht als object (ook voor projecten en 'Opslaan als bestand').
+function snapshot(){
+  if (!S.pid) S.pid = newPid();
+  return {v:2, pid:S.pid, saved:Date.now(), job:S.job, active:S.active, view:S.view, zoom:S.zoom, model:MID, per:S.per, car:S.car, roof:S.roof, dims:S.dims, dimsVer:DIMS_VERSION,
+    items:S.items.map(it => ({id:it.id, type:it.type, text:it.text, qr:it.qr, where:it.where, linked:it.linked, place:it.place, soort:it.soort, finish:it.finish, foil:it.foil, cmyk:it.cmyk, L:it.L ? serL(it.L) : null}))};
+}
+function save(){ dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 400); }
+function saveNow(force){
+  clearTimeout(saveT); dirty = false;
+  let o, s;
+  try { o = snapshot(); s = JSON.stringify(o); } catch (e) { console.warn('opslaan', e); return; }
+  projStore(o, s, force); // volledig, in IndexedDB
+  try { // de open opdracht ook in localStorage (snel laden); als die te groot is zonder bronbestanden
+    if (s.length > 4.5e6){ o.trim = true; for (const x of o.items) if (x.L){ delete x.L.srcText; delete x.L.traceSrc; delete x.L.svgOrig; if (x.L.raster) delete x.L.raster.src; } s = JSON.stringify(o); }
     if (s.length > 4.5e6){ for (const x of o.items) if (x.type === 'logo') x.L = null; s = JSON.stringify(o); }
     localStorage.setItem(KEY, s);
   } catch (e) { /* opslag vol of geblokkeerd: niet erg */ }
-}, 400); }
+}
 function load(){
   try {
     let o = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -2348,15 +2376,135 @@ function load(){
         o = {job:old.job || {}, items:[{...it}], active:it.id, view:old.side || 'L', zoom:old.zoom, car:old.car, dims:old.dims, dimsVer:old.dimsVer}; }
     }
     if (!o) return;
-    const j = o.job || {}; S.job = {klant:j.klant || '', order:j.order || '', kenteken:j.kenteken || '', opm:j.opm || ''};
-    applyModel(o.model || 'topolino'); S.model = MID; S.per = o.per || {};
-    S.zoom = o.zoom || 'deur'; S.car = o.car || CARS[0][1]; S.roof = 'roof' in o ? (o.roof || null) : MODELS[MID].roof; S.dims = o.dimsVer === DIMS_VERSION ? {...DEF, ...(o.dims || {})} : {...DEF};
-    S.items = (o.items || []).map(x => { const it = newItem(x.type || 'logo'); Object.assign(it, {id:x.id || it.id, where:x.where || it.where, linked:x.linked !== false, place:x.place || {}, soort:x.soort || it.soort, finish:x.finish || 'glans', foil:x.foil || {}, cmyk:x.cmyk || {}});
-      if (x.text) it.text = {...it.text, ...x.text}; if (x.qr) it.qr = {...it.qr, ...x.qr}; it.L = deL(x.L); for (const k of Object.keys(it.place)) if (!it.place[k]) delete it.place[k]; return it; });
-    for (const it of S.items){ if (it.where === 'LR' && it.linked && it.place.L) it.place.R = mirrorP(it.place.L); ensurePlaces(it, false); }
-    S.active = S.items.some(i => i.id === o.active) ? o.active : (S.items[0] ? S.items[0].id : null);
-    S.view = ['L','R','F','B'].includes(o.view) ? o.view : 'L';
+    applyState(o); return o;
   } catch (e) { console.warn('laden', e); }
+}
+// Een opgeslagen opdracht (uit localStorage, een project of een bestand) in de tool zetten.
+function applyState(o){
+  S.pid = o.pid || newPid();
+  const j = o.job || {}; S.job = {klant:j.klant || '', order:j.order || '', kenteken:j.kenteken || '', opm:j.opm || ''};
+  applyModel(o.model || 'topolino'); S.model = MID; S.per = o.per || {};
+  S.zoom = o.zoom || 'deur'; S.car = o.car || CARS[0][1]; S.roof = 'roof' in o ? (o.roof || null) : MODELS[MID].roof; S.dims = o.dimsVer === DIMS_VERSION ? {...DEF, ...(o.dims || {})} : {...DEF};
+  S.items = (o.items || []).map(x => { const it = newItem(x.type || 'logo'); Object.assign(it, {id:x.id || it.id, where:x.where || it.where, linked:x.linked !== false, place:x.place || {}, soort:x.soort || it.soort, finish:x.finish || 'glans', foil:x.foil || {}, cmyk:x.cmyk || {}});
+    if (x.text) it.text = {...it.text, ...x.text}; if (x.qr) it.qr = {...it.qr, ...x.qr}; it.L = deL(x.L); for (const k of Object.keys(it.place)) if (!it.place[k]) delete it.place[k]; return it; });
+  for (const it of S.items){ if (it.where === 'LR' && it.linked && it.place.L) it.place.R = mirrorP(it.place.L); ensurePlaces(it, false); }
+  S.active = S.items.some(i => i.id === o.active) ? o.active : (S.items[0] ? S.items[0].id : null);
+  S.view = ['L','R','F','B'].includes(o.view) ? o.view : 'L';
+}
+
+/* ============================== projecten ============================== */
+// Elk project (opdracht) staat los in IndexedDB, in deze browser: 'meta' (voor de lijst) en 'data' (de hele opdracht als tekst).
+// Wat open staat, staat daarnaast in localStorage, zodat de tool snel opstart.
+const newPid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+let _db = null, dbOk = true, projOpen = false;
+const known = new Set();
+function db(){
+  if (!_db){
+    _db = new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error('geen IndexedDB'));
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', {keyPath:'id'}); if (!d.objectStoreNames.contains('data')) d.createObjectStore('data', {keyPath:'id'}); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('opslag')); r.onblocked = () => rej(new Error('opslag geblokkeerd'));
+    });
+    _db.then(() => { dbOk = true; }, () => { _db = null; dbOk = false; });
+  }
+  return _db;
+}
+// Eén transactie over de genoemde stores; fn krijgt de stores en geeft eventueel een request terug waarvan je het resultaat wilt.
+async function dbDo(stores, mode, fn){
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(stores, mode), r = fn(stores.map(n => t.objectStore(n)));
+    t.oncomplete = () => res(r && 'result' in r ? r.result : undefined);
+    t.onerror = t.onabort = () => rej(t.error || new Error('opslag'));
+  });
+}
+const hasContent = x => !!(x.L || (x.text && (x.text.value || '').trim()) || (x.qr && (x.qr.value || '').trim()));
+const projName = m => m.klant || m.order || m.kenteken || 'Zonder naam';
+async function projStore(o, s, force){
+  const n = o.items.filter(hasContent).length;
+  if (!force && !known.has(o.pid) && !n && !o.job.klant && !o.job.order && !o.job.kenteken) return; // lege opdracht niet in de lijst
+  const meta = {id:o.pid, klant:o.job.klant || '', order:o.job.order || '', kenteken:o.job.kenteken || '', model:o.model, n, updated:o.saved};
+  try {
+    await dbDo(['meta', 'data'], 'readwrite', ([m, d]) => { m.put(meta); d.put({id:o.pid, json:s}); });
+    const fresh = !known.has(o.pid); known.add(o.pid);
+    if (projOpen || fresh) renderProjs();
+  } catch (e) { console.warn('project opslaan', e); if (projOpen) renderProjs(); }
+}
+const fmtWhen = t => { try { return new Date(t).toLocaleString('nl-NL', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}); } catch (e) { return ''; } };
+async function renderProjs(){
+  const list = $('#proj-list'), none = $('#proj-none');
+  let metas;
+  try { metas = await dbDo(['meta'], 'readonly', ([m]) => m.getAll()); }
+  catch (e) { list.innerHTML = ''; none.textContent = 'Projecten bewaren lukt niet in deze browser (bijvoorbeeld in een privévenster). Gebruik "Opslaan als bestand" om je werk te bewaren.'; none.classList.remove('hidden'); return; }
+  known.clear(); for (const m of metas) known.add(m.id);
+  metas.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  $('#b-projs').textContent = 'Projecten' + (metas.length ? ` (${metas.length})` : '');
+  if (!projOpen) return;
+  list.innerHTML = '';
+  for (const m of metas){
+    const name = projName(m), isCur = m.id === S.pid;
+    const sub = [(MODELS[m.model] || {}).short, m.klant && m.order ? m.order : '', m.kenteken && (m.klant || m.order) ? m.kenteken : '', m.n === 1 ? '1 sticker' : (m.n || 0) + ' stickers', fmtWhen(m.updated)].filter(Boolean).join(' · ');
+    list.append(h('div', {class:'proj'},
+      h('button', {type:'button', class:'item', 'aria-current':String(isCur), title:isCur ? 'Dit project staat open' : 'Project openen', onclick:() => openProject(m.id)},
+        h('span', {class:'tx'}, h('span', {class:'t1'}, name, isCur ? h('span', {class:'open'}, 'open') : null), h('span', {class:'t2'}, sub))),
+      h('button', {type:'button', class:'btn sec sm del', 'aria-label':'Project ' + name + ' verwijderen', onclick:() => deleteProject(m)}, 'Verwijderen')));
+  }
+  none.textContent = 'Nog geen opgeslagen projecten. Zodra je een klantnaam of sticker invult, wordt het project vanzelf bewaard.';
+  none.classList.toggle('hidden', metas.length > 0);
+}
+function toggleProjs(open = !projOpen){
+  projOpen = open; $('#projs').classList.toggle('hidden', !open); $('#b-projs').setAttribute('aria-expanded', String(open));
+  if (open) renderProjs();
+}
+// Na het wisselen van opdracht alles opnieuw opbouwen.
+function afterSwitch(){
+  $('#c-trace').classList.add('hidden'); TR.run++; TR.item = null; showErr(null);
+  buildCarSwatches(); loadZone('F'); loadZone('B');
+  if (!S.items.length) addItem('logo'); else renderAll();
+  for (const it of S.items){ if (it.L){ computeShares(it); scheduleThin(it); } else if (it.type !== 'logo') regen(it, 0); }
+}
+async function openProject(id){
+  if (id === S.pid){ toggleProjs(false); return; }
+  saveNow();
+  let rec;
+  try { rec = await dbDo(['data'], 'readonly', ([d]) => d.get(id)); } catch (e) { toast('Openen lukt niet: ' + (e.message || e)); return; }
+  if (!rec){ toast('Dit project bestaat niet meer'); renderProjs(); return; }
+  try { applyState(JSON.parse(rec.json)); } catch (e) { console.warn(e); toast('Dit project is beschadigd en kan niet open'); return; }
+  afterSwitch(); saveNow(); toggleProjs(false);
+  toast('Geopend: ' + projName(S.job));
+  $('#c-job').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function startNew(){
+  S.pid = newPid(); S.job = {klant:'', order:'', kenteken:'', opm:''}; S.items = []; S.active = null; S.view = 'L';
+  $('#c-trace').classList.add('hidden'); TR.run++; TR.item = null; showErr(null); addItem('logo');
+  saveNow(); if (projOpen) renderProjs();
+}
+async function deleteProject(m){
+  if (!confirm(`Project "${projName(m)}" verwijderen? Dit kan niet ongedaan worden gemaakt.`)) return;
+  try { await dbDo(['meta', 'data'], 'readwrite', ([a, b]) => { a.delete(m.id); b.delete(m.id); }); } catch (e) { toast('Verwijderen lukt niet'); return; }
+  known.delete(m.id);
+  if (m.id === S.pid) startNew();
+  renderProjs(); toast('Project verwijderd');
+}
+function exportProject(){
+  const o = snapshot();
+  download(new Blob([JSON.stringify({format:PROJ_FMT, v:1, project:o})], {type:'application/json'}), exportName('json', 'project'));
+  toast('Projectbestand opgeslagen');
+}
+async function importProject(file){
+  if (!file) return;
+  let p = null;
+  try { const x = JSON.parse(await file.text()); p = x && x.format === PROJ_FMT ? x.project : (x && x.v === 2 && Array.isArray(x.items) ? x : null); } catch (e) { /* geen JSON */ }
+  if (!p || !Array.isArray(p.items)){ toast('Dit is geen projectbestand van de stickertool'); return; }
+  saveNow();
+  if (!p.pid) p.pid = newPid();
+  else if (known.has(p.pid) || p.pid === S.pid){
+    if (!confirm('Dit project staat al in deze browser. Vervangen door de versie uit het bestand?\n\nOK = vervangen, Annuleren = openen als kopie.')) p.pid = newPid();
+  }
+  try { applyState(p); } catch (e) { console.warn(e); toast('Dit projectbestand kan niet open'); return; }
+  afterSwitch(); saveNow(true); toggleProjs(false); // altijd bewaren, ook als het leeg lijkt
+  toast('Geopend uit bestand: ' + projName(S.job));
 }
 
 /* ============================== events ============================== */
@@ -2426,11 +2574,17 @@ function bind(){
   // deurmaten
   for (const k of ['W','H','crU','marge']) $('#d-' + k).addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v) && v > 0){ S.dims[k] = v; if (k === 'H') S.dims.top = v + (DEF.top - DEF.H); renderAll(); S.items.forEach(scheduleThin); save(); } });
   $('#d-reset').addEventListener('click', () => { S.dims = {...DEF}; renderAll(); save(); toast('Standaardmaten teruggezet'); });
+  // projecten
   $('#b-reset').addEventListener('click', () => {
-    if (!confirm('Alles leegmaken en met een nieuwe opdracht beginnen?')) return;
-    S.job = {klant:'', order:'', kenteken:'', opm:''}; S.items = []; S.active = null; S.view = 'L';
-    $('#c-trace').classList.add('hidden'); TR.run++; TR.item = null; showErr(null); addItem('logo');
+    if (!dbOk && !confirm('Projecten bewaren lukt niet in deze browser. Alles leegmaken en met een nieuw project beginnen? (Bewaar eerst met "Opslaan als bestand".)')) return;
+    const had = known.has(S.pid); startNew();
+    toast(had ? 'Nieuw project. Het vorige staat bij Projecten.' : 'Nieuw project gestart');
   });
+  $('#b-projs').addEventListener('click', () => toggleProjs());
+  $('#proj-export').addEventListener('click', exportProject);
+  $('#proj-import').addEventListener('click', () => $('#proj-file').click());
+  $('#proj-file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; importProject(f); });
+  window.addEventListener('pagehide', () => { if (dirty) saveNow(); });
   window.addEventListener('resize', () => renderStage());
 }
 // Kleurknoppen voor auto en dak (per model andere kleuren).
@@ -2467,10 +2621,21 @@ function setModel(id){
 }
 function renderAll(){ renderJob(); renderItems(); renderEditor(); renderStage(); renderPlaceInputs(); renderChecks(); renderExport(); }
 
-load(); bind(); loadZone('F'); loadZone('B');
+const boot = load(); bind(); loadZone('F'); loadZone('B');
+if (!S.pid) S.pid = newPid();
 if (!S.items.length) addItem('logo'); else renderAll();
 for (const it of S.items){ if (it.L){ computeShares(it); scheduleThin(it); } else if (it.type !== 'logo') regen(it, 0); }
-window.__S = S; window.__T = {rgb2cmyk, cmyk2rgb, cmykOf, cmykStr, rgbHex}; // voor testen
+// Projecten: lijst ophalen; de open opdracht als project bewaren (ook een opdracht van vóór de projecten);
+// stond die in localStorage zonder bronbestanden (te groot), dan de volledige versie uit het project nemen.
+(async () => {
+  await renderProjs();
+  if (!dbOk) return;
+  if (boot && boot.trim && known.has(S.pid)){
+    try { const rec = await dbDo(['data'], 'readonly', ([d]) => d.get(S.pid)); if (rec){ applyState(JSON.parse(rec.json)); afterSwitch(); } } catch (e) { console.warn(e); }
+  }
+  if (!known.has(S.pid)) saveNow();
+})();
+window.__S = S; window.__T = {rgb2cmyk, cmyk2rgb, cmykOf, cmykStr, rgbHex, saveNow, snapshot, renderProjs}; // voor testen
 })();
 </script>
 </body>
