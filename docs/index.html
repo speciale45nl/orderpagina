@@ -313,7 +313,7 @@
 <script>
 (function(){
   'use strict';
-  const BUILD='2026-12-01T21:27:01';
+  const BUILD='2026-12-03T10:43:27';
   let laatsteCheck=0;
   async function checkVersie(){ // als app op het beginscherm blijft de oude pagina anders hangen
     const nu=Date.now(); if(nu-laatsteCheck<90000) return; laatsteCheck=nu;
@@ -351,7 +351,7 @@
   const factuurKlaar=c=>!!((c||{})[FACT_ID]&&(c||{})[FACT_ID].done);
   const heeft1stop=o=>(o.stappen||[]).some(x=>x.wie==='1stop');
   const afleverHtml=o=>{ const w=o.afleverWijze==='ophalen'?'🏠 Klant haalt de auto op bij 1stop':(o.afleverWijze==='bezorgen'?'🚚 Bezorgen door 1stop':''); if(!w&&!o.afleverAdres&&!o.afleverNotitie) return ''; return `<div class="aflever"><b>Aflevering</b>${w?`<div>${w}</div>`:''}${o.afleverAdres?`<div>📍 ${esc(o.afleverAdres)}</div>`:''}${o.afleverNotitie?`<div class="hint">${esc(o.afleverNotitie)}</div>`:''}</div>`; };
-  const deadlineLabel=()=>isInt()?'bij 1stop vóór':'klaar vóór';
+  const deadlineLabel=o=>(isInt()&&!(o&&o.type==='los'))?'bij 1stop vóór':'klaar vóór'; // losse interieurbestelling gaat niet naar 1stop
   const daysUntil=iso=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); if(!m) return null; const t=new Date(+m[1],+m[2]-1,+m[3]); const n=new Date(); n.setHours(0,0,0,0); return Math.round((t-n)/864e5); };
   function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2600); }
   const who=()=>S.name?`${S.role} (${S.name})`:S.role;
@@ -498,7 +498,7 @@
           if(!lopend.length&&!x.klaar) pills.push('<span class="pill todo">Wacht</span>');
         }
       } else if(p.cur<0){ pills.push('<span class="pill ok">Jouw werk klaar</span>'); if(S.role==='1stop'&&!factuurKlaar(o._checks)) pills.push('<span class="pill cur">💶 Factuur nog maken</span>'); } else { const mijn=curVoor(o,o._checks||{},o._photos||[],S.role); if(mijn&&mijn.locked){ const stp=(o.stappen||[]).find(y=>y.id===mijn.id); const wie=(stp.vereistStappen||[]).map(id=>stapWie(o,id)).filter(Boolean)[0]; if(wie) pills.push(`<span class="pill todo">Wacht op ${esc(wie)} · ${esc(mijn.titel)}</span>`); else pills.push(`<span class="pill bad">📷 Foto's ontbreken bij ${esc((stp.vereistFotoVan||[]).filter(id=>!(o._photos||[]).some(f=>f.stap===id)).map(id=>stapNaam(o,id)).join(' en '))} — daarna ${esc(mijn.titel)}</span>`); } else pills.push(`<span class="pill cur">${esc(st[p.cur].titel)}</span>`); }
-      if(dl&&!(p.cur<0||x.afgeleverd)) pills.push(`<span class="pill ${du!==null&&du<=3?'bad':'todo'}">${deadlineLabel()} ${esc(fmtD(dl))}${du!==null?(du<0?' · te laat':` · ${du} dg`):''}</span>`);
+      if(dl&&!(p.cur<0||x.afgeleverd)) pills.push(`<span class="pill ${du!==null&&du<=3?'bad':'todo'}">${deadlineLabel(o)} ${esc(fmtD(dl))}${du!==null?(du<0?' · te laat':` · ${du} dg`):''}</span>`);
       if(isS45()&&x.dagen!==null&&x.dagen>=3) pills.push(`<span class="pill todo">${x.dagen} dagen stil</span>`);
       const nn=isInt()?'':tagVan(o.kenteken,o.meldcode);
       return `<li><a href="#${esc(o.nummer)}"><div class="row"><span class="klant">${nn?`<span class="tagnr">${esc(nn)}</span>`:''}${isInt()?esc(o.klant):esc(autoLabel(o))+' · '+esc(o.model||'')}</span></div>
@@ -760,7 +760,7 @@
     const bezig=ROLES.map(w=>curVoor(o,S.checks,S.photos,w)).filter(Boolean), nuIds=new Set(bezig.filter(b=>!b.locked).map(b=>b.id));
     if(isS45()&&p.cur>=0){ const l=bezig.filter(b=>!b.locked).map(b=>b.titel); if(l.length) p.label=l.join(' + '); }
     const nn=isInt()?'':tagVan(o.kenteken,o.meldcode);
-    setTop(isInt()?o.klant:autoLabel(o), `<a class="back" href="#" id="back">← Alle orders</a>${nn?`<span class="tagnr" title="Stickernummer op de auto">${esc(nn)}</span>`:''}${isInt()?`<span>order ${esc(o.nummer)}</span>`:(o.type==='los'?`<span>${o.los==='1stop'?'losse klus':'losse interieurbestelling'} · order ${esc(o.nummer)}</span>`:`<span>${esc(o.model||'')}</span><span>meldcode ${esc(o.meldcode||'—')}</span>`)}${dlO?`<span><b>${deadlineLabel()} ${esc(fmtD(dlO))}</b></span>`:''}`, p);
+    setTop(isInt()?o.klant:autoLabel(o), `<a class="back" href="#" id="back">← Alle orders</a>${nn?`<span class="tagnr" title="Stickernummer op de auto">${esc(nn)}</span>`:''}${isInt()?`<span>order ${esc(o.nummer)}</span>`:(o.type==='los'?`<span>${o.los==='1stop'?'losse klus':'losse interieurbestelling'} · order ${esc(o.nummer)}</span>`:`<span>${esc(o.model||'')}</span><span>meldcode ${esc(o.meldcode||'—')}</span>`)}${dlO?`<span><b>${deadlineLabel(o)} ${esc(fmtD(dlO))}</b></span>`:''}`, p);
     const canTick=!!S.db&&!S.readOnly&&S.canWrite!==false&&!(o.pauze&&!isS45()), canPhoto=canTick; // geparkeerd: werkplaats kan alleen kijken
     const specKeys = isS45() ? ['spuitwerk','montage','interieur','extern'] : (S.role==='1stop'?['spuitwerk','montage']:['interieur']);
     const spec=(o.opdracht||{});
@@ -783,7 +783,7 @@
         </div></div>`; } }
     h+=`<section class="card"><div class="hd"><h2>${isS45()?'Opdracht':(isInt()?'Deze bestelling':(o.type==='los'?'Deze klus':'Deze auto'))}</h2><span class="hint">${isInt()?'order '+esc(o.nummer):esc(o.klant)+' · order '+esc(o.nummer)}</span></div><div class="bd">
       <div class="big ${isInt()?'naam':''}">${isInt()?esc(o.klant):esc(autoLabel(o))}</div>
-      <div class="meta-row">${isInt()?`<span>order ${esc(o.nummer)}</span>`:(o.type==='los'?`<span>${o.los==='1stop'?'losse klus':'losse interieurbestelling'}</span>`:`<span>${esc(o.model||'')}</span>${o.basis?`<span>basis ${esc(o.basis)}</span>`:''}`)}${dlO?`<span><b>${deadlineLabel()} ${esc(fmtD(dlO))}</b>${du!==null?' ('+(du<0?'te laat':du+' dagen')+')':''}</span>`:''}</div>
+      <div class="meta-row">${isInt()?`<span>order ${esc(o.nummer)}</span>`:(o.type==='los'?`<span>${o.los==='1stop'?'losse klus':'losse interieurbestelling'}</span>`:`<span>${esc(o.model||'')}</span>${o.basis?`<span>basis ${esc(o.basis)}</span>`:''}`)}${dlO?`<span><b>${deadlineLabel(o)} ${esc(fmtD(dlO))}</b>${du!==null?' ('+(du<0?'te laat':du+' dagen')+')':''}</span>`:''}</div>
       ${isS45()?`<ul class="lines">${specKeys.filter(k=>spec[k]&&spec[k].length).map(k=>`<li><b>${({spuitwerk:'Spuitwerk',montage:'Montage',interieur:'Interieur',extern:'Extern (regelt Spéciale45)'})[k]||k}</b>${spec[k].map(esc).join('<br>')}</li>`).join('')}</ul>`:''}
       ${isS45()&&o.referentie&&specKeys.includes('spuitwerk')?`<div class="ref">${esc(o.referentie)}</div>`:''}
       ${(()=>{ const refs=S.photos.filter(f=>f.stap==='ref'&&(isS45()||!f.voor||f.voor==='alle'||f.voor===S.role)); if(!refs.length&&!isS45()) return '';
