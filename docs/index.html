@@ -313,7 +313,7 @@
 <script>
 (function(){
   'use strict';
-  const BUILD='2026-12-03T10:43:27';
+  const BUILD='2026-12-04T11:54:13';
   let laatsteCheck=0;
   async function checkVersie(){ // als app op het beginscherm blijft de oude pagina anders hangen
     const nu=Date.now(); if(nu-laatsteCheck<90000) return; laatsteCheck=nu;
@@ -502,7 +502,7 @@
       if(isS45()&&x.dagen!==null&&x.dagen>=3) pills.push(`<span class="pill todo">${x.dagen} dagen stil</span>`);
       const nn=isInt()?'':tagVan(o.kenteken,o.meldcode);
       return `<li><a href="#${esc(o.nummer)}"><div class="row"><span class="klant">${nn?`<span class="tagnr">${esc(nn)}</span>`:''}${isInt()?esc(o.klant):esc(autoLabel(o))+' · '+esc(o.model||'')}</span></div>
-        <div class="sub">${isInt()?'order '+esc(o.nummer):(o.type==='los'?'losse klus · order '+esc(o.nummer):esc(o.klant)+' · meldcode '+esc(o.meldcode||'—')+' · order '+esc(o.nummer))}</div>
+        <div class="sub">${isInt()?'order '+esc(o.nummer):(o.type==='los'?(o.klant?esc(o.klant)+' · ':'')+'losse klus · order '+esc(o.nummer):esc(o.klant)+' · meldcode '+esc(o.meldcode||'—')+' · order '+esc(o.nummer))}</div>
         <div class="flags">${pills.join('')}</div>
         <div class="mini">${p.states.map((d,i)=>`<span class="${d?'done':(i===p.cur?'cur':'')}"></span>`).join('')}</div></a></li>`; };
     const klaarVoorMij=o=>{ const p=progress(mySteps(o),o._checks||{}); return p.cur<0||(isS45()&&o._st.afgeleverd&&!zonderVrijgave(o)); };
